@@ -1,8 +1,9 @@
+// src/app/layout.tsx
+
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
-import { AppSidebar } from "@/components/app-sidebar"
+import { LayoutShell } from "@/components/layout-shell"; // LayoutShell handles the providers now
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,10 +17,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "LogiTrack Pro",
-  description: "Logistics Managment System",
+  description: "Logistics Management System",
 };
-
-
 
 export default function RootLayout({
   children,
@@ -27,19 +26,12 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en">
-      <body suppressHydrationWarning>
-        <SidebarProvider>
-          <div className="flex min-h-screen w-full">
-            <AppSidebar />
-            <main className="flex-1 p-6">
-              {/* This trigger allows the user to collapse/expand the sidebar */}
-              <SidebarTrigger className="mb-4" />
-              {children}
-            </main>
-          </div>
-        </SidebarProvider>
+    <html lang="en" suppressHydrationWarning>
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+        <LayoutShell>
+          {children}
+        </LayoutShell>
       </body>
     </html>
-  )
+  );
 }

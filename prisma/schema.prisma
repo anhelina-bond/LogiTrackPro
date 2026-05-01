@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+
+// --- 1. HR & INHERITANCE ---
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  userType     String    
+  
+  operator     Operator?
+  driver       Driver?
+  logs         StatusLog[]
+}
+
+model Operator {
+  id          Int      @id
+  // Change here: Added NoAction to prevent cycles through Assignment
+  user        User     @relation(fields: [id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  department  String
+  level       String
+  assignments Assignment[]
+}
+
+model Driver {
+  id            Int      @id
+  // Change here: Added NoAction
+  user          User     @relation(fields: [id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  licenseNumber String   @unique
+  expiryDate    DateTime
+  status        String   
+  assignments   Assignment[]
+}
+
+// --- 2. RESOURCES ---
+
+model Warehouse {
+  id        Int      @id @default(autoincrement())
+  name      String
+  city      String
+  address   String
+  shipmentsOrigin      Shipment[] @relation("Origin")
+  shipmentsDestination Shipment[] @relation("Destination")
+  vehicles             Vehicle[]
+}
+
+model Vehicle {
+  id           Int       @id @default(autoincrement())
+  plateNumber  String    @unique
+  type         String
+  capacity     Float
+  status       String    
+  warehouseId  Int
+  warehouse    Warehouse @relation(fields: [warehouseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  assignments  Assignment[]
+  maintenanceLogs MaintenanceLog[] // <--- ADD THIS RELATION
+}
+
+// 2. Add the MaintenanceLog model (Table #10)
+model MaintenanceLog {
+  id             Int       @id @default(autoincrement())
+  vehicleId      Int
+  vehicle        Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  description    String    @db.NVarChar(Max)
+  scheduledDate  DateTime  @default(now())
+  completionDate DateTime?
+  cost           Float?    @default(0)
+}
+
+// --- 3. LOGISTICS ---
+
+model Shipment {
+  id                  Int            @id @default(autoincrement())
+  status              String         @default("Pending")
+  originId            Int
+  destinationId       Int
+  estimatedDelivery   DateTime
+  
+  // Change here: SQL Server cannot cascade two paths to the same table
+  origin              Warehouse      @relation("Origin", fields: [originId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  destination         Warehouse      @relation("Destination", fields: [destinationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  
+  items               ShipmentItem[]
+  assignments         Assignment[]
+  statusLogs          StatusLog[]
+}
+
+model ShipmentItem {
+  id         Int      @id @default(autoincrement())
+  shipmentId Int
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade) // This one is fine
+  description String
+  weight      Float
+}
+
+model Assignment {
+  id          Int      @id @default(autoincrement())
+  shipmentId  Int
+  driverId    Int
+  vehicleId   Int
+  operatorId  Int
+  assignedAt  DateTime @default(now())
+
+  // Change here: ALL Assignment relations must be NoAction in MSSQL
+  shipment    Shipment @relation(fields: [shipmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  driver      Driver   @relation(fields: [driverId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  operator    Operator @relation(fields: [operatorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model StatusLog {
+  id         Int      @id @default(autoincrement())
+  shipmentId Int
+  userId     Int
+  oldStatus  String
+  newStatus  String
+  timestamp  DateTime @default(now())
+
+  // Change here: Set to NoAction
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user       User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
